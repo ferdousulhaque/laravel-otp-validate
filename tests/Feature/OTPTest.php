@@ -23,6 +23,14 @@ class OTPTest extends TestCase
         $this->assertTrue(strlen((string)$random) == $expected);
     }
 
+    public function testOtpIsNumericAndNeverStartsWithZero(): void
+    {
+        for ($i = 0; $i < 2000; $i++) {
+            $otp = $this->otpService->otpGenerator(6);
+            $this->assertMatchesRegularExpression('/^[1-9][0-9]{5}$/', $otp);
+        }
+    }
+
     /**
      * @return int[]
      */

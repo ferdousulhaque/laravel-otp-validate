@@ -79,6 +79,27 @@ class DatabaseServices
             ->increment('retry');
     }
 
+    /**
+     * Atomic single-statement attempt counter: the limit check and the
+     * increment cannot be split by concurrent requests.
+     * @return int affected rows (1 when an attempt was claimed)
+     */
+    public static function claimAttempt(OtpValidateRequestObject $request, int $maxRetry): int{
+        return Otps::where('uuid', $request->unique_id)
+            ->where('status', DBStates::NEW)
+            ->where('retry', '<=', $maxRetry)
+            ->increment('retry');
+    }
+
+    /**
+     * @return int affected rows (1 only for the single caller that consumed it)
+     */
+    public static function markUsed(OtpValidateRequestObject $request): int{
+        return Otps::where('uuid', $request->unique_id)
+            ->where('status', DBStates::NEW)
+            ->update(['status' => DBStates::USED]);
+    }
+
     public static function countResend(OtpRequestObject $request){
         return Otps::where('client_req_id', $request->client_req_id)
             ->where('type', $request->type)->count();
