@@ -35,13 +35,13 @@
         }
     },
     "require": {
-        "php": "^7.4|^8.0",
+        "php": "^8.2",
         "guzzlehttp/guzzle": "^7.0.1",
-        "nesbot/carbon": "^2.22",
+        "nesbot/carbon": "^3.15.2",
         "aws/aws-sdk-php": "^3.179"
     },
     "require-dev": {
-        "orchestra/testbench": "^6.0@dev"
+        "orchestra/testbench": "^9.0|^10.0|^11.0"
     },
     "extra": {
         "laravel": {

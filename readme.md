@@ -9,6 +9,11 @@ This package is for easy setup for OTP validation process. No hassle, just plug 
 
 [!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/ferdousulhaque)
 
+## Major change in version v3.0.0
+Requires PHP 8.2 or above and Laravel 11 or above, because it now needs Carbon 3.15.2 or later, which fixes two security issues (CVE-2026-140253 and CVE-2026-141398) that affect every Carbon 2 release.
+
+If you are on Laravel 10 or below, or PHP below 8.2, please use version v2.0.2.
+
 ## Major change from version v2.0.1
 Only Supports 7.4 and above & 8.0 and above, so any PHP versions below users will need to upgrade to use the latest version onwards.
 * PHP version 7.4 and above
