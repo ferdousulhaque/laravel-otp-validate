@@ -11,19 +11,18 @@ use Ferdous\OtpValidator\Object\OtpValidateRequestObject;
 class OtpService
 {
     /**
-     * @param int $digit
+     * Generates a numeric OTP using a cryptographically secure source.
+     * The first digit is never 0. Length defaults to config('otp.digit').
+     *
+     * @param int|null $digit
      * @return string
      */
-    public static function otpGenerator(int $digit = 4)
+    public static function otpGenerator(?int $digit = null)
     {
-        $gen = '0135792468';
+        $digit = $digit ?? (int) config('otp.digit', 4);
         $res = '';
-        for ($i = 1; $i <= $digit; $i++)
-        {
-            $res .= substr($gen, (rand()%(strlen($gen))), 1);
-        }
-        if(isset($res[0]) && $res[0] == '0'){
-            $res[0] = substr(trim($gen,'0'), (rand()%(strlen($gen)-1)), 1);
+        for ($i = 0; $i < $digit; $i++) {
+            $res .= (string) random_int($i === 0 ? 1 : 0, 9);
         }
         return $res;
     }
@@ -69,6 +68,21 @@ class OtpService
      */
     public static function updateRetry(OtpValidateRequestObject $request): void{
         DatabaseServices::updateRetry($request);
+    }
+
+    /**
+     * Atomically consumes one validation attempt. Returns false when the
+     * request is no longer open or the retry limit is exhausted.
+     */
+    public static function claimAttempt(OtpValidateRequestObject $request): bool{
+        return DatabaseServices::claimAttempt($request, (int) config('otp.max-retry')) === 1;
+    }
+
+    /**
+     * Atomically marks the request as used. Returns false if it was already consumed.
+     */
+    public static function markUsed(OtpValidateRequestObject $request): bool{
+        return DatabaseServices::markUsed($request) === 1;
     }
 
     public static function countResend(OtpRequestObject $request){

@@ -83,7 +83,7 @@ class OtpValidator
 
             // OTP Generation and Persistence
             $getOtp = OtpService::otpGenerator();
-            $uuid = md5($request->client_req_id.time());
+            $uuid = bin2hex(random_bytes(16));
             OtpService::createOtpRecord($request, $getOtp, $uuid);
 
             // Send OTP
@@ -109,39 +109,47 @@ class OtpValidator
         }
         $getData = OtpService::findRequest($request->unique_id);
 
-        if (!empty($getData)) {
-            if ($getData->otp == $request->otp) {
-                OtpService::updateTo($request, DBStates::USED);
-                return Responder::formatter([
-                    'code' => StatusCodes::OTP_VERIFIED,
-                    'message' => StatusMessages::VERIFIED_OTP,
-                    'requestId' => $getData->client_req_id,
-                    'type' => $getData->type
-                ]);
-            } else {
-                if ($getData->retry > config('otp.max-retry')) {
-                    OtpService::updateTo($request, DBStates::EXPIRED);
-                    return Responder::formatter([
-                        'code' => StatusCodes::TOO_MANY_WRONG_RETRY,
-                        'message' => StatusMessages::TOO_MANY_WRONG_RETRY,
-                        'resendId' => $request->unique_id
-                    ]);
-                } else {
-                    OtpService::updateRetry($request);
-                    return Responder::formatter([
-                        'code' => StatusCodes::INVALID_OTP_GIVEN,
-                        'message' => StatusMessages::INVALID_OTP_GIVEN,
-                        'resendId' => $request->unique_id
-                    ]);
-                }
-            }
-        } else {
+        if (empty($getData)) {
             return Responder::formatter([
                 'code' => StatusCodes::OTP_TIMEOUT,
                 'message' => StatusMessages::OTP_TIMEOUT,
                 'resendId' => $request->unique_id
             ]);
         }
+
+        // Atomically consume an attempt before comparing, so parallel guesses
+        // cannot exceed the retry limit.
+        if (!OtpService::claimAttempt($request)) {
+            OtpService::updateTo($request, DBStates::EXPIRED);
+            return Responder::formatter([
+                'code' => StatusCodes::TOO_MANY_WRONG_RETRY,
+                'message' => StatusMessages::TOO_MANY_WRONG_RETRY,
+                'resendId' => $request->unique_id
+            ]);
+        }
+
+        if (hash_equals((string) $getData->otp, (string) $request->otp)) {
+            // Only one concurrent caller can flip new -> used.
+            if (!OtpService::markUsed($request)) {
+                return Responder::formatter([
+                    'code' => StatusCodes::OTP_TIMEOUT,
+                    'message' => StatusMessages::OTP_TIMEOUT,
+                    'resendId' => $request->unique_id
+                ]);
+            }
+            return Responder::formatter([
+                'code' => StatusCodes::OTP_VERIFIED,
+                'message' => StatusMessages::VERIFIED_OTP,
+                'requestId' => $getData->client_req_id,
+                'type' => $getData->type
+            ]);
+        }
+
+        return Responder::formatter([
+            'code' => StatusCodes::INVALID_OTP_GIVEN,
+            'message' => StatusMessages::INVALID_OTP_GIVEN,
+            'resendId' => $request->unique_id
+        ]);
     }
 
     /**
